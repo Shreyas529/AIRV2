@@ -102,6 +102,7 @@ void WinJoinYSBM::streamProcess(int channel)
 
 		pthread_mutex_unlock(&listenerMutexes[channel]);
 
+		pthread_mutex_lock(&WIDtoCIDtoCounts_mutex); // held for the whole batch; released after completed windows are sent
 		while (!tmpMessages->empty())
 		{
 			inMessage = tmpMessages->front();
@@ -147,7 +148,6 @@ void WinJoinYSBM::streamProcess(int channel)
 
 				D(cout << "WINJOINYSBM->EVENT COUNT: " << event_count << " FOR WID: " << WID << endl;);
 
-				pthread_mutex_lock(&WIDtoCIDtoCounts_mutex); // Lock while modifying WIDtoCIDtoCounts map
 
 				for (int i = 0; i < event_count; ++i)
 				{
@@ -189,8 +189,8 @@ void WinJoinYSBM::streamProcess(int channel)
 					}
 				}
 
-				// Don't unlock yet, move unlock to after processing completed windows
 			}
+			delete inMessage;
 		}
 
 		// Process all completed windows while the WIDtoCIDtoCounts_mutex is locked
@@ -278,8 +278,6 @@ void WinJoinYSBM::streamProcess(int channel)
 		pthread_mutex_unlock(&WIDtoCIDtoCounts_mutex); // Unlock after completed windows are processed
 
 		tmpMessages->clear();
-
-		delete inMessage; //  Delete inMessage  after processing the message
 	}
 
 	delete tmpMessages; // Delete temporary message list at the end

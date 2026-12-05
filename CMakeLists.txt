@@ -1,4 +1,4 @@
-#cmake_minimum_required(VERSION 3.15)
+cmake_minimum_required(VERSION 3.15)
 project(AIR)
 
 set(CMAKE_CXX_STANDARD 14)
@@ -145,4 +145,21 @@ add_executable(AIR
         src/yahoo_m/EventCollector_m.cpp
         src/yahoo_m/EventCollector_m.hpp
         src/yahoo_m_Serialized/SerializedCollectorM.cpp
-        src/yahoo_m_Serialized/SerializedCollectorM.hpp)
+        src/yahoo_m_Serialized/SerializedCollectorM.hpp
+        src/tagging/Tagging.cpp
+        src/tagging/Tagging.hpp
+        src/tagging/CloseStrategy.hpp
+        src/tagging/BoundedOOO.cpp
+        src/tagging/BoundedOOO.hpp
+        src/tagging/AdwinStrategy.cpp
+        src/tagging/AdwinStrategy.hpp
+        src/tagging/TOperators.cpp
+        src/tagging/TOperators.hpp
+        src/usecases/Tagged.cpp
+        src/usecases/Tagged.hpp
+        lib/adwin/Adwin.cpp
+        lib/adwin/Adwin.h
+        lib/adwin/List.cpp
+        lib/adwin/List.h
+        lib/adwin/ListNode.cpp
+        lib/adwin/ListNode.h)

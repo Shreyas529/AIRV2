@@ -67,6 +67,7 @@ using namespace std;
 #include "../usecases/SlidingWin.hpp"
 #include "../usecases/SlidingWin_Serialized.hpp"
 #include "../usecases/YSB_m_Serialized.hpp"
+#include "../usecases/Tagged.hpp"
 using namespace std;
 
 int main(int argc, char *argv[])
@@ -90,7 +91,11 @@ int main(int argc, char *argv[])
             queries = atoi(argv[3]); // If YSBMQ, store the third argument in queries
         }
 
-        if (s.compare("YSB") == 0)
+        if (Tagged::known(s))
+        {
+            dataflow = new Tagged(s);
+        }
+        else if (s.compare("YSB") == 0)
         {
             dataflow = new YSB(tp);
         }
