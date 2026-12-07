@@ -1,0 +1,32 @@
+#ifndef YSB_EXT_DELAY_SERIALIZED_TCOLLECTOR_HPP_
+#define YSB_EXT_DELAY_SERIALIZED_TCOLLECTOR_HPP_
+
+#include <fstream>
+#include <map>
+#include <pthread.h>
+#include <unordered_set>
+
+#include "../ysb_ext_delay/Rows.hpp"
+#include "../ysb_ext_delay/TVertex.hpp"
+
+// serialized variant of TCollector: always releases in window order (like SerializedCollector)
+class TSerializedCollector : public TVertex {
+public:
+	struct Done {
+		int sender;
+		long completeMs, pt;
+		std::vector<Agg> rows;
+	};
+	pthread_mutex_t lock; // one processing thread per sink rank
+	long expectedWindows, nextWindow, order = 0, latencySum = 0, latencyN = 0;
+	std::unordered_set<int64_t> seen;
+	std::map<int64_t, Done> pending;
+	std::ofstream results, releases;
+	TSerializedCollector(int tag, int rank, int worldSize, Config& cfg);
+	void process(Message* m) override;
+
+private:
+	void write(int64_t w, const Done& d);
+};
+
+#endif

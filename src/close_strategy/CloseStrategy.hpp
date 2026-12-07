@@ -1,5 +1,5 @@
-#ifndef TAGGING_CLOSESTRATEGY_HPP_
-#define TAGGING_CLOSESTRATEGY_HPP_
+#ifndef CLOSE_STRATEGY_CLOSESTRATEGY_HPP_
+#define CLOSE_STRATEGY_CLOSESTRATEGY_HPP_
 
 #include <algorithm>
 #include <climits>
@@ -17,6 +17,5 @@ protected:
 	long W = LONG_MIN;
 };
 
-CloseStrategy* makeCloseStrategy();
 
 #endif

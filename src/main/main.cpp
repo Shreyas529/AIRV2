@@ -67,7 +67,8 @@ using namespace std;
 #include "../usecases/SlidingWin.hpp"
 #include "../usecases/SlidingWin_Serialized.hpp"
 #include "../usecases/YSB_m_Serialized.hpp"
-#include "../usecases/Tagged.hpp"
+#include "../ysb_ext_delay/YSBExtDelay.hpp"
+#include "../ysb_ext_delay_serialized/YSBExtDelaySerialized.hpp"
 using namespace std;
 
 int main(int argc, char *argv[])
@@ -76,6 +77,7 @@ int main(int argc, char *argv[])
     bool batchflag = false;
     unsigned long tp = 10000; // Default value for tp
     int queries = 4;          // Default value for queries
+    Config cfg;               // YSB-ext-delay settings; outlives the dataflow
 
     if (argc > 1)
     {
@@ -91,9 +93,25 @@ int main(int argc, char *argv[])
             queries = atoi(argv[3]); // If YSBMQ, store the third argument in queries
         }
 
-        if (Tagged::known(s))
+        if (s == "YSB-ext-delay")
         {
-            dataflow = new Tagged(s);
+            if (argc < 3)
+            {
+                cerr << "usage: AIR YSB-ext-delay <config.env>" << endl;
+                return 1;
+            }
+            cfg = Config::load(argv[2]);
+            dataflow = new YSBExtDelay(cfg);
+        }
+        else if (s == "YSB-ext-delay-serialized")
+        {
+            if (argc < 3)
+            {
+                cerr << "usage: AIR YSB-ext-delay-serialized <config.env>" << endl;
+                return 1;
+            }
+            cfg = Config::load(argv[2]);
+            dataflow = new YSBExtDelaySerialized(cfg);
         }
         else if (s.compare("YSB") == 0)
         {

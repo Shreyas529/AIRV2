@@ -34,6 +34,11 @@
 #ifndef COMMUNICATION_MESSAGE_HPP_
 #define COMMUNICATION_MESSAGE_HPP_
 
+#include <cstdint>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
 #include "Window.hpp"
 
 const static long MESSAGE_SIZE = DEFAULT_WINDOW_SIZE; // size in bytes
@@ -59,6 +64,49 @@ public:
 
 	~Message();
 
+};
+
+// ---------------- completeness-tag header (tagging-watermark.tex, Definition "Header") ----------------
+
+static const int64_t OPEN = -1; // the open denominator ⊥
+
+// {sender c, numerator (a,e) = a*2^-e, denominator den, window w}, followed by nrows payload rows
+struct Header {
+	int32_t sender;
+	int32_t e;
+	uint64_t a;
+	int64_t den;
+	int64_t w;
+	int32_t nrows;
+	int64_t pt; // processing time of the latest event this record accounts for; -1 if none
+};
+
+Header makeHeader(int sender, uint64_t a, int e, int64_t den, int64_t w, int nrows);
+
+[[noreturn]] void tagAbort(const char* why);
+
+// a message is [int count][Header rows]...
+struct RecordView {
+	Header h;
+	const char* rows;
+};
+
+std::vector<RecordView> parseRecords(const char* buf, int size, int rowBytes);
+
+// batches records per destination channel into Messages of [int count][records]
+class Outbox {
+public:
+	struct Slot {
+		Message* msg = nullptr;
+		int count = 0;
+	};
+	std::unordered_map<int, Slot> slots;
+	int batchSize;
+
+	explicit Outbox(int batchSize) : batchSize(batchSize) {}
+	// appends a record; Messages that are ready to send go to `ready` as (channel, Message)
+	void put(int channel, const Header& h, const void* rows, int rowBytes, std::vector<std::pair<int, Message*>>& ready);
+	void takeAll(std::vector<std::pair<int, Message*>>& ready);
 };
 
 #endif /* COMMUNICATION_MESSAGE_HPP_ */

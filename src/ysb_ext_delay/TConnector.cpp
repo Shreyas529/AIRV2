@@ -1,0 +1,139 @@
+#include "TConnector.hpp"
+
+#include <cstdio>
+#include <iostream>
+#include <mpi.h>
+#include <unistd.h>
+
+#include "../close_strategy/AdwinStrategy.hpp"
+#include "../close_strategy/BoundedOOO.hpp"
+
+static CloseStrategy* makeStrategy(const Config& c) {
+	if (c.watermark == "adwin")
+		return new AdwinStrategy(c.adwinWarmup, c.adwinL, c.adwinDDelta, c.adwinBuckets, c.adwinInput == "ingestion");
+	return new BoundedOOO(c.bMs);
+}
+
+TConnector::TConnector(int tag, int rank, int worldSize, Config& cfg)
+		: TVertex(tag, rank, worldSize, cfg, "connector"), strategy(makeStrategy(cfg)), outbox(cfg.batchSize) {
+	pthread_mutex_init(&lock, NULL);
+	firstUnit = cfg.firstWindow();
+	lastUnit = cfg.lastWindow();
+	nextOpen = firstUnit;
+	tagged.assign(lastUnit - firstUnit + 1, 0);
+	lastPt.assign(lastUnit - firstUnit + 1, -1);
+	if (cfg.debug) {
+		dropped.open(cfg.outDir + "/dropped_" + to_string(rank) + ".tsv");
+		closes.open(cfg.outDir + "/closes_" + to_string(rank) + ".tsv");
+		if (!dropped || !closes)
+			tagAbort("cannot write to OUT_DIR");
+		dropped << "event_time\tunit\tevent_type\tad_id\treason\n";
+		closes << "unit\ttagged\tclose_ms\twatermark\tlast_event_pt_ms\n";
+	}
+	MPI_Barrier(MPI_COMM_WORLD); // one processing-time origin for every rank, so latencies compare across ranks
+	long w0 = nowMs();
+	MPI_Bcast(&w0, 1, MPI_LONG, 0, MPI_COMM_WORLD);
+	cfg.wall0 = w0;
+}
+
+TConnector::~TConnector() { delete strategy; }
+
+void TConnector::onEvent(const EventDG& ev, Ready& ready) {
+	long t = cfg.clock();
+	tLast = t;
+	long w = cfg.windowOf(ev.event_time);
+	if (w < 0) {
+		if (cfg.debug)
+			dropped << ev.event_time << "\t-1\t" << ev.event_type << '\t' << ev.ad_id << "\toutside\n";
+	} else if (w < nextOpen) { // late for w: no header for w (Algorithm 2)
+		if (cfg.debug)
+			dropped << ev.event_time << '\t' << w << '\t' << ev.event_type << '\t' << ev.ad_id << "\tclosed\n";
+	} else {
+		tagged[w - firstUnit]++;
+		lastPt[w - firstUnit] = t;
+		Header h = makeHeader(sid(), 1, 0, OPEN, w, 1);
+		h.pt = t;
+		outbox.put(chan(0, rank), h, &ev, sizeof(EventDG), ready);
+	}
+	strategy->onEvent(ev.event_time, t); // tag first, then move W (Section 4)
+	closeUpTo(ready);
+}
+
+void TConnector::closeUpTo(Ready& ready) {
+	bool closed = false;
+	while (nextOpen <= lastUnit && strategy->canClose(cfg.windowEnd(nextOpen))) {
+		long k = tagged[nextOpen - firstUnit];
+		// residue: k > 0 sends (0,0)/k, k = 0 sends (1,0)/1
+		Header h = k == 0 ? makeHeader(sid(), 1, 0, 1, nextOpen, 0) : makeHeader(sid(), 0, 0, k, nextOpen, 0);
+		outbox.put(chan(0, rank), h, nullptr, 0, ready);
+		if (cfg.debug)
+			closes << nextOpen << '\t' << k << '\t' << cfg.clock() << '\t' << strategy->watermark() << '\t'
+				   << lastPt[nextOpen - firstUnit] << '\n';
+		nextOpen++;
+		closed = true;
+	}
+	if (closed)
+		outbox.takeAll(ready);
+	if (nextOpen > lastUnit && !finished) {
+		finished = true; // logs are complete before the last residue leaves
+		dropped.close();
+		closes.close();
+	}
+}
+
+// periodic update every P_MS with the idle timeout TAU_MS (Algorithm 3)
+void* TConnector::timerThread(void* self) {
+	TConnector* c = (TConnector*)self;
+	for (bool done = false; !done;) {
+		usleep(c->cfg.pMs * 1000);
+		Ready ready;
+		pthread_mutex_lock(&c->lock);
+		long t = c->cfg.clock();
+		if (t - c->tLast >= c->cfg.tauMs)
+			c->strategy->advanceTo(t - c->cfg.tauMs);
+		c->closeUpTo(ready);
+		c->outbox.takeAll(ready);
+		done = c->finished;
+		pthread_mutex_unlock(&c->lock);
+		c->send(ready);
+	}
+	return NULL;
+}
+
+void TConnector::streamProcess(int) {
+	FILE* f = fopen(cfg.dataFile.c_str(), "rb");
+	if (!f)
+		tagAbort("cannot open DATA_FILE");
+	pthread_mutex_lock(&lock);
+	tLast = cfg.clock();
+	pthread_mutex_unlock(&lock);
+	pthread_t timer;
+	pthread_create(&timer, NULL, &TConnector::timerThread, this);
+
+	const int REC = 136;
+	vector<char> buf((size_t)cfg.readBatch * REC);
+	long row = 0;
+	size_t n;
+	while ((n = fread(buf.data(), REC, cfg.readBatch, f)) > 0) {
+		Ready ready;
+		pthread_mutex_lock(&lock);
+		for (size_t j = 0; j < n; j++, row++) {
+			if (row % worldSize != rank)
+				continue;
+			EventDG ev;
+			const char* b = buf.data() + j * REC;
+			memcpy(&ev.event_time, b, 8);
+			memcpy(ev.event_type, b + 8, 9);
+			memcpy(ev.ad_id, b + 17, 37);
+			memcpy(ev.userid_pageid_ipaddress, b + 54, 82);
+			onEvent(ev, ready);
+		}
+		pthread_mutex_unlock(&lock);
+		send(ready);
+	}
+	fclose(f);
+	if (cfg.debug)
+		cout << "CONNECTOR " << rank << ": read " << row << " records, kept " << (row + worldSize - 1 - rank) / worldSize
+			 << endl;
+	pthread_join(timer, NULL);
+}
