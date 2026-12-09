@@ -81,7 +81,7 @@ def expected(use_case, pairs, ads):
                 bump(w, ads.get(ad, -1), 0, max(max(cl), max(vi)), len(cl) * len(vi))
         return res
     for ts, et, ad, w in pairs:
-        if use_case in ("TYSB", "TSliding"):
+        if use_case in ("TYSB", "TSliding", "YSB-ext-delay", "YSB-ext-delay-serialized"):
             if et == "click":
                 bump(w, ads.get(ad, -1), 0, ts)
         elif use_case == "TFlatMap":

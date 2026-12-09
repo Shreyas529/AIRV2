@@ -146,17 +146,36 @@ add_executable(AIR
         src/yahoo_m/EventCollector_m.hpp
         src/yahoo_m_Serialized/SerializedCollectorM.cpp
         src/yahoo_m_Serialized/SerializedCollectorM.hpp
-        src/tagging/Tagging.cpp
-        src/tagging/Tagging.hpp
-        src/tagging/CloseStrategy.hpp
-        src/tagging/BoundedOOO.cpp
-        src/tagging/BoundedOOO.hpp
-        src/tagging/AdwinStrategy.cpp
-        src/tagging/AdwinStrategy.hpp
-        src/tagging/TOperators.cpp
-        src/tagging/TOperators.hpp
-        src/usecases/Tagged.cpp
-        src/usecases/Tagged.hpp
+        src/close_strategy/CloseStrategy.hpp
+        src/close_strategy/BoundedOOO.cpp
+        src/close_strategy/BoundedOOO.hpp
+        src/close_strategy/AdwinStrategy.cpp
+        src/close_strategy/AdwinStrategy.hpp
+        src/ysb_ext_delay/Config.cpp
+        src/ysb_ext_delay/Config.hpp
+        src/ysb_ext_delay/Tracker.cpp
+        src/ysb_ext_delay/Tracker.hpp
+        src/ysb_ext_delay/TVertex.cpp
+        src/ysb_ext_delay/TVertex.hpp
+        src/ysb_ext_delay/TConnector.cpp
+        src/ysb_ext_delay/TConnector.hpp
+        src/ysb_ext_delay/TFilter.cpp
+        src/ysb_ext_delay/TFilter.hpp
+        src/ysb_ext_delay/TMap.cpp
+        src/ysb_ext_delay/TMap.hpp
+        src/ysb_ext_delay/TPartialAgg.cpp
+        src/ysb_ext_delay/TPartialAgg.hpp
+        src/ysb_ext_delay/TCountSink.cpp
+        src/ysb_ext_delay/TCountSink.hpp
+        src/ysb_ext_delay/TCollector.cpp
+        src/ysb_ext_delay/TCollector.hpp
+        src/ysb_ext_delay_serialized/TSerializedCollector.cpp
+        src/ysb_ext_delay_serialized/TSerializedCollector.hpp
+        src/ysb_ext_delay/YSBExtDelay.cpp
+        src/ysb_ext_delay/YSBExtDelay.hpp
+        src/ysb_ext_delay_serialized/YSBExtDelaySerialized.cpp
+        src/ysb_ext_delay_serialized/YSBExtDelaySerialized.hpp
+        src/ysb_ext_delay/Rows.hpp
         lib/adwin/Adwin.cpp
         lib/adwin/Adwin.h
         lib/adwin/List.cpp

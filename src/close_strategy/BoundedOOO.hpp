@@ -1,5 +1,5 @@
-#ifndef TAGGING_BOUNDEDOOO_HPP_
-#define TAGGING_BOUNDEDOOO_HPP_
+#ifndef CLOSE_STRATEGY_BOUNDEDOOO_HPP_
+#define CLOSE_STRATEGY_BOUNDEDOOO_HPP_
 
 #include "CloseStrategy.hpp"
 

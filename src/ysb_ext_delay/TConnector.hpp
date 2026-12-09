@@ -1,0 +1,34 @@
+#ifndef YSB_EXT_DELAY_TCONNECTOR_HPP_
+#define YSB_EXT_DELAY_TCONNECTOR_HPP_
+
+#include <fstream>
+#include <pthread.h>
+
+#include "../close_strategy/CloseStrategy.hpp"
+#include "TVertex.hpp"
+
+// connector c: reads the data file, tags each event and closes windows with its close strategy
+// (Algorithms 2 and 3, Definitions 5 and 6)
+class TConnector : public TVertex {
+public:
+	pthread_mutex_t lock; // the reader and the timer thread
+	CloseStrategy* strategy;
+	Outbox outbox;
+	std::vector<long> tagged;
+	std::vector<long> lastPt; // processing time of the last event tagged per window
+	long nextOpen, lastUnit, firstUnit, tLast = 0;
+	bool finished = false;
+	std::ofstream dropped, closes;
+
+	TConnector(int tag, int rank, int worldSize, Config& cfg);
+	~TConnector() override;
+	void streamProcess(int channel) override;
+	void process(Message*) override {}
+
+private:
+	void onEvent(const EventDG& ev, Ready& ready);
+	void closeUpTo(Ready& ready);
+	static void* timerThread(void* self);
+};
+
+#endif
