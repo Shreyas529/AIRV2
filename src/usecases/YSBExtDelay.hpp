@@ -2,7 +2,7 @@
 #define YSB_EXT_DELAY_YSBEXTDELAY_HPP_
 
 #include "../dataflow/Dataflow.hpp"
-#include "Config.hpp"
+#include "../ysb_ext_delay/Config.hpp"
 
 // YSB with per-connector close strategies and completeness tags:
 // connector -> filter -> map -> partial aggregation -> sink -> collector (rank 0)

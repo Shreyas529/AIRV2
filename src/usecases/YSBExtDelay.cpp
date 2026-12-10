@@ -1,11 +1,11 @@
 #include "YSBExtDelay.hpp"
 
-#include "TCollector.hpp"
-#include "TConnector.hpp"
-#include "TCountSink.hpp"
-#include "TFilter.hpp"
-#include "TMap.hpp"
-#include "TPartialAgg.hpp"
+#include "../ysb_ext_delay/TCollector.hpp"
+#include "../ysb_ext_delay/TConnector.hpp"
+#include "../ysb_ext_delay/TCountSink.hpp"
+#include "../ysb_ext_delay/TFilter.hpp"
+#include "../ysb_ext_delay/TMap.hpp"
+#include "../ysb_ext_delay/TPartialAgg.hpp"
 
 YSBExtDelay::YSBExtDelay(Config& cfg) : Dataflow() {
 	int W = worldSize;

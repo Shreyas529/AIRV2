@@ -1,6 +1,6 @@
 #include "YSBExtDelaySerialized.hpp"
 
-#include "TSerializedCollector.hpp"
+#include "../ysb_ext_delay_serialized/TSerializedCollector.hpp"
 #include "../ysb_ext_delay/TConnector.hpp"
 #include "../ysb_ext_delay/TCountSink.hpp"
 #include "../ysb_ext_delay/TFilter.hpp"
