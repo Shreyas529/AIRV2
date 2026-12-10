@@ -26,15 +26,16 @@ void TCollector::write(int64_t w, const Done& d) {
 	++order;
 	for (const Agg& a : d.rows)
 		results << w << '\t' << a.key << '\t' << a.kind << '\t' << a.count << '\t' << a.maxTs << '\n';
+	if (d.pt >= 0) { // latency = release - processing time of the window's last event; empty windows have none
+		latencySum += now - d.pt;
+		latencyN++;
+	}
 	if (!cfg.debug)
 		return;
 	releases << order << '\t' << w << '\t' << d.sender << '\t' << d.completeMs << '\t' << now << '\t'
 			 << d.rows.size() << '\t' << d.pt << '\t';
-	if (d.pt >= 0) { // latency = release - processing time of the window's last event; empty windows have none
+	if (d.pt >= 0)
 		releases << now - d.pt;
-		latencySum += now - d.pt;
-		latencyN++;
-	}
 	releases << '\n';
 	cout << "RELEASED window " << w << " (" << order << "/" << expectedWindows << ") from rank " << d.sender << endl;
 }
@@ -66,8 +67,7 @@ void TCollector::process(Message* m) {
 	if (order == expectedWindows) {
 		results.close();
 		releases.close();
-		if (cfg.debug)
-			cout << "ALL " << expectedWindows << " WINDOWS RELEASED (" << cfg.release << "), ENDING RUN; AVG LATENCY "
+		cout << "ALL " << expectedWindows << " WINDOWS RELEASED (" << cfg.release << "), ENDING RUN; AVG LATENCY "
 				 << (latencyN ? latencySum / latencyN : 0) << " ms over " << latencyN << " non-empty windows" << endl;
 		cout.flush();
 		MPI_Abort(MPI_COMM_WORLD, 0); // AIR has no shutdown path (decision W3)

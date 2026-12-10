@@ -1,5 +1,6 @@
 #include "TConnector.hpp"
 
+#include <climits>
 #include <cstdio>
 #include <iostream>
 #include <mpi.h>
@@ -30,6 +31,14 @@ TConnector::TConnector(int tag, int rank, int worldSize, Config& cfg)
 		dropped << "event_time\tunit\tevent_type\tad_id\treason\n";
 		closes << "unit\ttagged\tclose_ms\twatermark\tlast_event_pt_ms\n";
 	}
+	long first = LONG_MAX;
+	if (FILE* f = fopen(dataPath().c_str(), "rb")) {
+		char rec[REC];
+		if (fread(rec, REC, 1, f) == 1)
+			memcpy(&first, rec + 136, 8);
+		fclose(f);
+	}
+	MPI_Allreduce(&first, &cfg.pt0, 1, MPI_LONG, MPI_MIN, MPI_COMM_WORLD);
 	MPI_Barrier(MPI_COMM_WORLD); // one processing-time origin for every rank, so latencies compare across ranks
 	long w0 = nowMs();
 	MPI_Bcast(&w0, 1, MPI_LONG, 0, MPI_COMM_WORLD);
@@ -38,7 +47,15 @@ TConnector::TConnector(int tag, int rank, int worldSize, Config& cfg)
 
 TConnector::~TConnector() { delete strategy; }
 
-void TConnector::onEvent(const EventDG& ev, Ready& ready) {
+string TConnector::dataPath() const {
+	string path = cfg.dataFile;
+	size_t ph = path.find("{rank}");
+	if (ph != string::npos)
+		path.replace(ph, 6, to_string(rank));
+	return path;
+}
+
+void TConnector::onEvent(const EventDG& ev, long pt, Ready& ready) {
 	long t = cfg.clock();
 	tLast = t;
 	long w = cfg.windowOf(ev.event_time);
@@ -50,9 +67,9 @@ void TConnector::onEvent(const EventDG& ev, Ready& ready) {
 			dropped << ev.event_time << '\t' << w << '\t' << ev.event_type << '\t' << ev.ad_id << "\tclosed\n";
 	} else {
 		tagged[w - firstUnit]++;
-		lastPt[w - firstUnit] = t;
+		lastPt[w - firstUnit] = pt;
 		Header h = makeHeader(sid(), 1, 0, OPEN, w, 1);
-		h.pt = t;
+		h.pt = pt;
 		outbox.put(chan(0, rank), h, &ev, sizeof(EventDG), ready);
 	}
 	strategy->onEvent(ev.event_time, t); // tag first, then move W (Section 4)
@@ -101,7 +118,8 @@ void* TConnector::timerThread(void* self) {
 }
 
 void TConnector::streamProcess(int) {
-	FILE* f = fopen(cfg.dataFile.c_str(), "rb");
+	bool perRank = cfg.dataFile.find("{rank}") != string::npos;
+	FILE* f = fopen(dataPath().c_str(), "rb");
 	if (!f)
 		tagAbort("cannot open DATA_FILE");
 	pthread_mutex_lock(&lock);
@@ -110,7 +128,6 @@ void TConnector::streamProcess(int) {
 	pthread_t timer;
 	pthread_create(&timer, NULL, &TConnector::timerThread, this);
 
-	const int REC = 136;
 	vector<char> buf((size_t)cfg.readBatch * REC);
 	long row = 0;
 	size_t n;
@@ -118,7 +135,7 @@ void TConnector::streamProcess(int) {
 		Ready ready;
 		pthread_mutex_lock(&lock);
 		for (size_t j = 0; j < n; j++, row++) {
-			if (row % worldSize != rank)
+			if (!perRank && row % worldSize != rank)
 				continue;
 			EventDG ev;
 			const char* b = buf.data() + j * REC;
@@ -126,14 +143,23 @@ void TConnector::streamProcess(int) {
 			memcpy(ev.event_type, b + 8, 9);
 			memcpy(ev.ad_id, b + 17, 37);
 			memcpy(ev.userid_pageid_ipaddress, b + 54, 82);
-			onEvent(ev, ready);
+			long pt;
+			memcpy(&pt, b + 136, 8);
+			long wait = pt - cfg.clock();
+			if (wait > 0) {
+				pthread_mutex_unlock(&lock);
+				send(ready);
+				usleep(wait * 1000);
+				pthread_mutex_lock(&lock);
+			}
+			onEvent(ev, pt, ready);
 		}
 		pthread_mutex_unlock(&lock);
 		send(ready);
 	}
 	fclose(f);
 	if (cfg.debug)
-		cout << "CONNECTOR " << rank << ": read " << row << " records, kept " << (row + worldSize - 1 - rank) / worldSize
+		cout << "CONNECTOR " << rank << ": read " << row << " records, kept " << (perRank ? row : (row + worldSize - 1 - rank) / worldSize)
 			 << endl;
 	pthread_join(timer, NULL);
 }

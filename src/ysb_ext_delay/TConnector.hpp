@@ -19,6 +19,7 @@ public:
 	long nextOpen, lastUnit, firstUnit, tLast = 0;
 	bool finished = false;
 	std::ofstream dropped, closes;
+	static const int REC = 144;
 
 	TConnector(int tag, int rank, int worldSize, Config& cfg);
 	~TConnector() override;
@@ -26,7 +27,8 @@ public:
 	void process(Message*) override {}
 
 private:
-	void onEvent(const EventDG& ev, Ready& ready);
+	std::string dataPath() const;
+	void onEvent(const EventDG& ev, long pt, Ready& ready);
 	void closeUpTo(Ready& ready);
 	static void* timerThread(void* self);
 };
