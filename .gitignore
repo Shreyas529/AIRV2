@@ -14,3 +14,4 @@ __pycache__/
 *.log
 .cache/
 compile_commands.json
+data/ysb*
