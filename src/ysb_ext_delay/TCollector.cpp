@@ -26,7 +26,7 @@ void TCollector::write(int64_t w, const Done& d) {
 	++order;
 	for (const Agg& a : d.rows)
 		results << w << '\t' << a.key << '\t' << a.kind << '\t' << a.count << '\t' << a.maxTs << '\n';
-	if (d.pt >= 0) { // latency = release - processing time of the window's last event; empty windows have none
+	if (d.pt >= 0 && w != cfg.lastWindow()) { // latency = release - processing time of the window's last event; empty windows and the last window are excluded
 		latencySum += now - d.pt;
 		latencyN++;
 	}
@@ -68,7 +68,7 @@ void TCollector::process(Message* m) {
 		results.close();
 		releases.close();
 		cout << "ALL " << expectedWindows << " WINDOWS RELEASED (" << cfg.release << "), ENDING RUN; AVG LATENCY "
-				 << (latencyN ? latencySum / latencyN : 0) << " ms over " << latencyN << " non-empty windows" << endl;
+				 << (latencyN ? latencySum / latencyN : 0) << " ms over " << latencyN << " non-empty windows (last window excluded)" << endl;
 		cout.flush();
 		MPI_Abort(MPI_COMM_WORLD, 0); // AIR has no shutdown path (decision W3)
 	}
