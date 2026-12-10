@@ -60,11 +60,13 @@ scripts/tagging/run.sh src/configuration/boo_1000.env
 3. prints the collector's `AVG LATENCY` line and the summary line
 
 `NP` must equal the number of part files. `USE_CASE` is `YSB-ext-delay` or `YSB-ext-delay-serialized`.
-A run lasts as long as the processing time span of the data.
+A run lasts as long as the processing time span of the data (300 s of data takes about 5 minutes) and prints nothing until it ends.
 It ends with an `MPI_ABORT ... errorcode 0` message; that is the normal end of a run.
 Run one experiment at a time: `run.sh` finds the AIR processes by name.
 
 ## 6. Run all configs
+
+From `AIRV2/`:
 
 ```bash
 for c in src/configuration/*.env; do scripts/tagging/run.sh "$c"; done
@@ -94,9 +96,11 @@ To add a config, copy an existing one and change these keys:
 
 ## 8. Summarize runs
 
+From `AIRV2/`, for any finished runs (each name is a config's `OUT_DIR`):
+
 ```bash
 cd build
-python3 ../scripts/tagging/summary.py Data_boo_1000 Data_adwin_L1_d1
+python3 ../scripts/tagging/summary.py Data_boo_1000
 ```
 
 One line per run:
