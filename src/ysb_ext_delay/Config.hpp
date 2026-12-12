@@ -11,7 +11,8 @@ struct Config {
 	int readBatch, batchSize, adwinWarmup, adwinBuckets, delayRank;
 	double adwinL, adwinDDelta;
 	bool debug = false; // DEBUG=1: console logs and the dropped/closes/releases TSVs
-	long wall0 = 0; // wall ms at START_MS, shared by all ranks
+	long wall0 = 0; // wall ms at pt0, shared by all ranks
+	long pt0 = 0; // smallest processing time in the input, shared by all ranks
 
 	// exits with code 2 on a missing or invalid value (MPI is not started yet)
 	static Config load(const std::string& path);
@@ -26,7 +27,7 @@ struct Config {
 		long k = ts / windowMs;
 		return k >= firstWindow() && k <= lastWindow() ? k : -1;
 	}
-	long clock() const; // processing time: START_MS + wall time since wall0
+	long clock() const; // processing time: pt0 + wall time since wall0
 };
 
 int64_t nowMs();

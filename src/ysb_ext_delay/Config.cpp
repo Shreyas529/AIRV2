@@ -76,7 +76,7 @@ Config Config::load(const string& file) {
 	return c;
 }
 
-long Config::clock() const { return startMs + (nowMs() - wall0); }
+long Config::clock() const { return pt0 + (nowMs() - wall0); }
 
 int64_t nowMs() {
 	return chrono::duration_cast<chrono::milliseconds>(chrono::system_clock::now().time_since_epoch()).count();

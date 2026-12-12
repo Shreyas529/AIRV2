@@ -171,10 +171,10 @@ add_executable(AIR
         src/ysb_ext_delay/TCollector.hpp
         src/ysb_ext_delay_serialized/TSerializedCollector.cpp
         src/ysb_ext_delay_serialized/TSerializedCollector.hpp
-        src/ysb_ext_delay/YSBExtDelay.cpp
-        src/ysb_ext_delay/YSBExtDelay.hpp
-        src/ysb_ext_delay_serialized/YSBExtDelaySerialized.cpp
-        src/ysb_ext_delay_serialized/YSBExtDelaySerialized.hpp
+        src/usecases/YSBExtDelay.cpp
+        src/usecases/YSBExtDelay.hpp
+        src/usecases/YSBExtDelaySerialized.cpp
+        src/usecases/YSBExtDelaySerialized.hpp
         src/ysb_ext_delay/Rows.hpp
         lib/adwin/Adwin.cpp
         lib/adwin/Adwin.h

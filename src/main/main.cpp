@@ -67,8 +67,8 @@ using namespace std;
 #include "../usecases/SlidingWin.hpp"
 #include "../usecases/SlidingWin_Serialized.hpp"
 #include "../usecases/YSB_m_Serialized.hpp"
-#include "../ysb_ext_delay/YSBExtDelay.hpp"
-#include "../ysb_ext_delay_serialized/YSBExtDelaySerialized.hpp"
+#include "../usecases/YSBExtDelay.hpp"
+#include "../usecases/YSBExtDelaySerialized.hpp"
 using namespace std;
 
 int main(int argc, char *argv[])
