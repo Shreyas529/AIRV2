@@ -14,17 +14,18 @@ import os
 import struct
 import sys
 
-REC = 136
+REC = 144
 
 
 def read_events(path):
-    data = open(path, "rb").read()
     out = []
-    for off in range(0, len(data) - REC + 1, REC):
-        ts = struct.unpack_from("<q", data, off)[0]
-        etype = data[off + 8:off + 17].split(b"\0")[0].decode()
-        ad = data[off + 17:off + 54].split(b"\0")[0].decode()
-        out.append((ts, etype, ad))
+    for f in sorted(glob.glob(path.replace("{rank}", "*"))):  # {rank}: one part file per rank
+        data = open(f, "rb").read()
+        for off in range(0, len(data) - REC + 1, REC):
+            ts = struct.unpack_from("<q", data, off)[0]
+            etype = data[off + 8:off + 17].split(b"\0")[0].decode()
+            ad = data[off + 17:off + 54].split(b"\0")[0].decode()
+            out.append((ts, etype, ad))
     return out
 
 
@@ -87,10 +88,19 @@ def expected(use_case, pairs, ads):
         elif use_case == "TFlatMap":
             for part in range(3):
                 bump(w, 0, part, ts)
-        elif use_case in ("TSplit", "TYSBM"):
+        elif use_case in ("TSplit", "TYSBM", "YSBM-ext-delay", "YSBM-ext-delay-serialized"):
             if et in ("click", "view"):
                 bump(w, ads.get(ad, -1), 1 if et == "click" else 2, ts)
     return res
+
+
+def ratio_expected(res):
+    """(w, key, kind) -> [count, max_ts] into (w, key, 0) -> [clicks, views (0 counts as 1), max_ts]."""
+    out = {}
+    for w, key in {(w, key) for w, key, _ in res}:
+        c, v = res.get((w, key, 1), [0, -1]), res.get((w, key, 2), [0, -1])
+        out[(w, key, 0)] = [c[0], v[0] or 1, max(c[1], v[1])]
+    return out
 
 
 def check(use_case, run_dir, env_path):
@@ -121,10 +131,21 @@ def check(use_case, run_dir, env_path):
     leftover = sum(dropped.values())
 
     exp = expected(use_case, pairs, ads)
+    ratio_rows = use_case.startswith("YSBM-ext-delay")  # YSB*: results.tsv is window key clicks views ratio max_ts
+    if ratio_rows:
+        exp = ratio_expected(exp)
     got = {}
+    bad_ratio = []
     for line in list(open(os.path.join(out, "results.tsv")))[1:]:
-        w, key, kind, count, mx = map(int, line.split("\t"))
-        got[(w, key, kind)] = [count, mx]
+        f = line.split("\t")
+        if ratio_rows:
+            w, key, clicks, views, mx = int(f[0]), int(f[1]), int(f[2]), int(f[3]), int(f[5])
+            if abs(float(f[4]) - clicks / views) > 1e-9 * max(1.0, clicks / views):
+                bad_ratio.append("window %d key %d: ratio %s, clicks %d / views %d" % (w, key, f[4], clicks, views))
+            got[(w, key, 0)] = [clicks, views, mx]
+        else:
+            w, key, kind, count, mx = map(int, f)
+            got[(w, key, kind)] = [count, mx]
 
     releases = [l.rstrip("\n").split("\t") for l in list(open(os.path.join(out, "releases.tsv")))[1:]]
     releases = [[int(x) if x else None for x in r] for r in releases]
@@ -150,6 +171,7 @@ def check(use_case, run_dir, env_path):
                 failures.append("...")
                 break
 
+    failures += bad_ratio[:20]
     tagged = collections.Counter()
     last_pt = collections.defaultdict(lambda: -1)
     for f in glob.glob(os.path.join(out, "closes_*.tsv")):

@@ -15,14 +15,15 @@ public:
 	struct Done {
 		int sender;
 		long completeMs, pt;
-		std::vector<Agg> rows;
+		std::vector<std::string> rows; // results.tsv columns after the window
 	};
 	pthread_mutex_t lock; // one processing thread per sink rank
+	bool ratio; // rows are RatioRow (YSB*) instead of Agg
 	long expectedWindows, nextWindow, order = 0, latencySum = 0, latencyN = 0;
 	std::unordered_set<int64_t> seen;
 	std::map<int64_t, Done> pending;
 	std::ofstream results, releases;
-	TSerializedCollector(int tag, int rank, int worldSize, Config& cfg);
+	TSerializedCollector(int tag, int rank, int worldSize, Config& cfg, bool ratio = false);
 	void process(Message* m) override;
 
 private:

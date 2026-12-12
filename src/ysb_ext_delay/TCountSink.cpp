@@ -3,6 +3,12 @@
 #include <climits>
 #include <iostream>
 
+void TCountSink::emit(int64_t w, const vector<Agg>& rows, int64_t pt, Outbox& ob, Ready& ready) {
+	Header h = makeHeader(rank, (uint64_t)cfg.clock(), 0, 1, w, rows.size());
+	h.pt = pt;
+	ob.put(chan(0, 0), h, rows.data(), sizeof(Agg), ready);
+}
+
 void TCountSink::process(Message* m) {
 	Outbox ob(INT_MAX);
 	Ready ready;
@@ -18,10 +24,7 @@ void TCountSink::process(Message* m) {
 		pt->second = max(pt->second, r.h.pt);
 		if (tracker.add(r.h)) {
 			vector<Agg> rows = toRows(t);
-			// collector record: sender = sink rank, a = completion processing time, pt = last event's processing time
-			Header h = makeHeader(rank, (uint64_t)cfg.clock(), 0, 1, r.h.w, rows.size());
-			h.pt = pt->second;
-			ob.put(chan(0, 0), h, rows.data(), sizeof(Agg), ready);
+			emit(r.h.w, rows, pt->second, ob, ready);
 			results.erase(r.h.w);
 			lastPt.erase(pt);
 		}

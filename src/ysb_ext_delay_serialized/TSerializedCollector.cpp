@@ -3,15 +3,15 @@
 #include <iostream>
 #include <mpi.h>
 
-TSerializedCollector::TSerializedCollector(int tag, int rank, int worldSize, Config& cfg)
-		: TVertex(tag, rank, worldSize, cfg, "collector"), expectedWindows(cfg.windowCount()),
+TSerializedCollector::TSerializedCollector(int tag, int rank, int worldSize, Config& cfg, bool ratio)
+		: TVertex(tag, rank, worldSize, cfg, "collector"), ratio(ratio), expectedWindows(cfg.windowCount()),
 		  nextWindow(cfg.firstWindow()) {
 	pthread_mutex_init(&lock, NULL);
 	if (rank == 0) {
 		results.open(cfg.outDir + "/results.tsv");
 		if (!results)
 			tagAbort("cannot write to OUT_DIR");
-		results << "window\tkey\tkind\tcount\tmax_event_time\n";
+		results << (ratio ? "window\tkey\tclicks\tviews\tratio\tmax_event_time\n" : "window\tkey\tkind\tcount\tmax_event_time\n");
 	}
 	if (rank == 0 && cfg.debug) {
 		releases.open(cfg.outDir + "/releases.tsv");
@@ -24,8 +24,8 @@ TSerializedCollector::TSerializedCollector(int tag, int rank, int worldSize, Con
 void TSerializedCollector::write(int64_t w, const Done& d) {
 	long now = cfg.clock(); // release = the moment the result is written out
 	++order;
-	for (const Agg& a : d.rows)
-		results << w << '\t' << a.key << '\t' << a.kind << '\t' << a.count << '\t' << a.maxTs << '\n';
+	for (const std::string& line : d.rows)
+		results << w << '\t' << line << '\n';
 	if (d.pt >= 0 && w != cfg.lastWindow()) {
 		latencySum += now - d.pt;
 		latencyN++;
@@ -42,7 +42,7 @@ void TSerializedCollector::write(int64_t w, const Done& d) {
 
 void TSerializedCollector::process(Message* m) {
 	pthread_mutex_lock(&lock);
-	for (const RecordView& r : parseRecords(m->buffer, m->size, sizeof(Agg))) {
+	for (const RecordView& r : parseRecords(m->buffer, m->size, ratio ? sizeof(RatioRow) : sizeof(Agg))) {
 		if (seen.count(r.h.w)) {
 			cerr << "ERROR: window " << r.h.w << " released twice" << endl;
 			tagAbort("window released twice");
@@ -53,7 +53,7 @@ void TSerializedCollector::process(Message* m) {
 		d.completeMs = (long)r.h.a;
 		d.pt = r.h.pt;
 		for (int i = 0; i < r.h.nrows; i++)
-			d.rows.push_back(rowAt<Agg>(r, i));
+			d.rows.push_back(ratio ? tsvLine(rowAt<RatioRow>(r, i)) : tsvLine(rowAt<Agg>(r, i)));
 		{ // ordered (serialized): Hewmeld: window w waits for every earlier window
 			pending[r.h.w] = move(d);
 			for (auto it = pending.find(nextWindow); it != pending.end(); it = pending.find(++nextWindow)) {

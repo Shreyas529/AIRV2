@@ -160,6 +160,12 @@ add_executable(AIR
         src/ysb_ext_delay/TConnector.cpp
         src/ysb_ext_delay/TConnector.hpp
         src/ysb_ext_delay/TFilter.cpp
+        src/ysb_ext_delay/TSplit.cpp
+        src/ysb_ext_delay/TSplit.hpp
+        src/ysb_ext_delay/TAggGen.cpp
+        src/ysb_ext_delay/TAggGen.hpp
+        src/ysb_ext_delay/TRatioSink.cpp
+        src/ysb_ext_delay/TRatioSink.hpp
         src/ysb_ext_delay/TFilter.hpp
         src/ysb_ext_delay/TMap.cpp
         src/ysb_ext_delay/TMap.hpp
@@ -175,6 +181,8 @@ add_executable(AIR
         src/usecases/YSBExtDelay.hpp
         src/usecases/YSBExtDelaySerialized.cpp
         src/usecases/YSBExtDelaySerialized.hpp
+        src/usecases/YSBMExtDelay.cpp
+        src/usecases/YSBMExtDelay.hpp
         src/ysb_ext_delay/Rows.hpp
         lib/adwin/Adwin.cpp
         lib/adwin/Adwin.h

@@ -20,6 +20,10 @@ public:
 		pthread_mutex_init(&lock, NULL);
 	}
 	void process(Message* m) override;
+
+protected:
+	// collector record: sender = sink rank, a = completion processing time, pt = last event's processing time
+	virtual void emit(int64_t w, const std::vector<Agg>& rows, int64_t pt, Outbox& ob, Ready& ready);
 };
 
 #endif

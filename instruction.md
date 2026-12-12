@@ -59,7 +59,7 @@ scripts/tagging/run.sh src/configuration/boo_1000.env
 2. samples CPU and RAM of every rank once per second with `pidstat` into `build/<OUT_DIR>/pidstat.txt`
 3. prints the collector's `AVG LATENCY` line and the summary line
 
-`NP` must equal the number of part files. `USE_CASE` is `YSB-ext-delay` or `YSB-ext-delay-serialized`.
+`NP` must equal the number of part files. `USE_CASE` is `YSB-ext-delay`, `YSB-ext-delay-serialized`, or the YSB* pair `YSBM-ext-delay` and `YSBM-ext-delay-serialized`.
 A run lasts as long as the processing time span of the data (300 s of data takes about 5 minutes) and prints nothing until it ends.
 It ends with an `MPI_ABORT ... errorcode 0` message; that is the normal end of a run.
 Run one experiment at a time: `run.sh` finds the AIR processes by name.
@@ -119,7 +119,7 @@ Files in `build/<OUT_DIR>/`:
 
 | File | Content |
 |---|---|
-| `results.tsv` | window, campaign, event kind, count, max event time |
+| `results.tsv` | window, campaign, event kind, count, max event time; for `YSBM-ext-delay*`: window, campaign, clicks, views, click/view ratio, max event time |
 | `releases.tsv` | one row per released window, with its latency |
 | `dropped_<rank>.tsv` | one row per dropped event |
 | `closes_<rank>.tsv` | when each rank closed each window, with the watermark |
