@@ -18,11 +18,11 @@ static CloseStrategy* makeStrategy(const Config& c) {
 TConnector::TConnector(int tag, int rank, int worldSize, Config& cfg)
 		: TVertex(tag, rank, worldSize, cfg, "connector"), strategy(makeStrategy(cfg)), outbox(cfg.batchSize) {
 	pthread_mutex_init(&lock, NULL);
-	firstUnit = cfg.firstWindow();
-	lastUnit = cfg.lastWindow();
-	nextOpen = firstUnit;
-	tagged.assign(lastUnit - firstUnit + 1, 0);
-	lastPt.assign(lastUnit - firstUnit + 1, -1);
+	for (int q = 0; q < cfg.queryCount(); q++) {
+		nextOpen.push_back(cfg.firstOf(q));
+		tagged.emplace_back(cfg.lastOf(q) - cfg.firstOf(q) + 1, 0);
+		lastPt.emplace_back(cfg.lastOf(q) - cfg.firstOf(q) + 1, -1);
+	}
 	if (cfg.debug) {
 		dropped.open(cfg.outDir + "/dropped_" + to_string(rank) + ".tsv");
 		closes.open(cfg.outDir + "/closes_" + to_string(rank) + ".tsv");
@@ -58,40 +58,57 @@ string TConnector::dataPath() const {
 void TConnector::onEvent(const EventDG& ev, long pt, Ready& ready) {
 	long t = cfg.clock();
 	tLast = t;
-	long w = cfg.windowOf(ev.event_time);
-	if (w < 0) {
-		if (cfg.debug)
-			dropped << ev.event_time << "\t-1\t" << ev.event_type << '\t' << ev.ad_id << "\toutside\n";
-	} else if (w < nextOpen) { // late for w: no header for w (Algorithm 2)
-		if (cfg.debug)
-			dropped << ev.event_time << '\t' << w << '\t' << ev.event_type << '\t' << ev.ad_id << "\tclosed\n";
-	} else {
-		tagged[w - firstUnit]++;
-		lastPt[w - firstUnit] = pt;
-		Header h = makeHeader(sid(), 1, 0, OPEN, w, 1);
+	int mask = 0;
+	bool inside = false;
+	for (int q = 0; q < cfg.queryCount(); q++) {
+		long k = ev.event_time / cfg.sizeOf(q);
+		if (k < cfg.firstOf(q) || k > cfg.lastOf(q))
+			continue;
+		inside = true;
+		if (k < nextOpen[q]) { // late for (q, k): no header for it (Algorithm 2)
+			if (cfg.debug)
+				dropped << ev.event_time << '\t' << cfg.packed(q, k) << '\t' << ev.event_type << '\t' << ev.ad_id << "\tclosed\n";
+			continue;
+		}
+		tagged[q][k - cfg.firstOf(q)]++;
+		lastPt[q][k - cfg.firstOf(q)] = pt;
+		mask |= 1 << q;
+		if (!cfg.multiWindow) { // one query: one record for its window
+			Header h = makeHeader(sid(), 1, 0, OPEN, k, 1);
+			h.pt = pt;
+			outbox.put(chan(0, rank), h, &ev, sizeof(EventDG), ready);
+		}
+	}
+	if (cfg.multiWindow && mask) { // all queries: one record for the event's slice, tagged for every open query window
+		Header h = makeHeader(sid(), 1, 0, OPEN, ev.event_time / cfg.sliceMs, 1);
+		h.mask = mask;
 		h.pt = pt;
 		outbox.put(chan(0, rank), h, &ev, sizeof(EventDG), ready);
 	}
+	if (!inside && cfg.debug)
+		dropped << ev.event_time << "\t-1\t" << ev.event_type << '\t' << ev.ad_id << "\toutside\n";
 	strategy->onEvent(ev.event_time, t); // tag first, then move W (Section 4)
 	closeUpTo(ready);
 }
 
 void TConnector::closeUpTo(Ready& ready) {
-	bool closed = false;
-	while (nextOpen <= lastUnit && strategy->canClose(cfg.windowEnd(nextOpen))) {
-		long k = tagged[nextOpen - firstUnit];
-		// residue: k > 0 sends (0,0)/k, k = 0 sends (1,0)/1
-		Header h = k == 0 ? makeHeader(sid(), 1, 0, 1, nextOpen, 0) : makeHeader(sid(), 0, 0, k, nextOpen, 0);
-		outbox.put(chan(0, rank), h, nullptr, 0, ready);
-		if (cfg.debug)
-			closes << nextOpen << '\t' << k << '\t' << cfg.clock() << '\t' << strategy->watermark() << '\t'
-				   << lastPt[nextOpen - firstUnit] << '\n';
-		nextOpen++;
-		closed = true;
+	bool closed = false, open = false;
+	for (int q = 0; q < cfg.queryCount(); q++) {
+		while (nextOpen[q] <= cfg.lastOf(q) && strategy->canClose(cfg.endOf(q, nextOpen[q]))) {
+			long k = nextOpen[q], i = k - cfg.firstOf(q), n = tagged[q][i], w = cfg.packed(q, k);
+			// residue: n > 0 sends (0,0)/n, n = 0 sends (1,0)/1
+			Header h = n == 0 ? makeHeader(sid(), 1, 0, 1, w, 0) : makeHeader(sid(), 0, 0, n, w, 0);
+			outbox.put(chan(0, rank), h, nullptr, 0, ready);
+			if (cfg.debug)
+				closes << w << '\t' << n << '\t' << cfg.clock() << '\t' << strategy->watermark() << '\t' << lastPt[q][i] << '\n';
+			nextOpen[q]++;
+			closed = true;
+		}
+		open |= nextOpen[q] <= cfg.lastOf(q);
 	}
 	if (closed)
 		outbox.takeAll(ready);
-	if (nextOpen > lastUnit && !finished) {
+	if (!open && !finished) {
 		finished = true; // logs are complete before the last residue leaves
 		dropped.close();
 		closes.close();

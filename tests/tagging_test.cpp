@@ -7,6 +7,7 @@
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <mpi.h>
 #include <random>
 #include <set>
@@ -25,6 +26,24 @@ static Header hdr(int sender, uint64_t a, int e, int64_t den, int64_t w) {
 	h.den = den;
 	h.w = w;
 	return h;
+}
+
+static void testSplit() {
+	for (int m = 1; m <= 9; m++)
+		for (int e = 0; e < 5; e++) {
+			Sum s;
+			for (int i = 0; i < m; i++) {
+				uint64_t a;
+				int eo;
+				splitNumerator(3, e, m, i, a, eo);
+				assert(a > 0);
+				s.addNum(a, eo);
+			}
+			Sum whole;
+			whole.addNum(3, e);
+			assert(shl(s.M, 0) == shl(whole.M, s.E - whole.E));
+		}
+	puts("split: parts add up exactly for m = 1..9");
 }
 
 static void testTrackerExample1() {
@@ -116,21 +135,42 @@ static void testWindows() {
 	c.startMs = 100000;
 	c.lastEventMs = 159999;
 	c.windowMs = 10000;
-	assert(c.firstWindow() == 10 && c.lastWindow() == 15 && c.windowCount() == 6 && c.windowEnd(15) == 160000);
+	assert(c.firstWindow() == 10 && c.lastWindow() == 15 && c.sizeOf(0) == 10000 && c.endOf(0, 15) == 160000);
 	assert(c.windowOf(125000) == 12 && c.windowOf(129999) == 12 && c.windowOf(130000) == 13);
 	assert(c.windowOf(100000) == 10 && c.windowOf(159999) == 15);
 	assert(c.windowOf(99999) == -1 && c.windowOf(160000) == -1);
 	puts("windows: tumbling 10 s, each event in one window, clipped to [first, last]");
 }
 
+static void testQueries() {
+	Config c;
+	c.startMs = 100000;
+	c.lastEventMs = 159999;
+	c.windowMs = 10000;
+	c.queryWindowsMs = {10000, 20000};
+	c.sliceMs = 10000;
+	c.multiWindow = true;
+	assert(c.queryCount() == 2 && c.firstOf(0) == 10 && c.lastOf(0) == 15 && c.firstOf(1) == 5 && c.lastOf(1) == 7);
+	assert(c.windowOfSlice(0, 13) == 13 && c.windowOfSlice(1, 13) == 6 && c.windowOfSlice(1, 12) == 6);
+	assert(c.packed(1, 6) == 13 && c.queryOf(13) == 1 && c.indexOf(13) == 6 && c.queryNo(13) == 2);
+	std::vector<long> seq = c.windowSequence();
+	std::vector<long> want = {c.packed(0, 10), c.packed(0, 11), c.packed(1, 5), c.packed(0, 12), c.packed(0, 13),
+							  c.packed(1, 6),  c.packed(0, 14), c.packed(0, 15), c.packed(1, 7)};
+	assert(seq == want);
+	assert(c.isLastWindow(c.packed(0, 15)) && c.isLastWindow(c.packed(1, 7)) && !c.isLastWindow(c.packed(1, 6)));
+	puts("queries: packed window ids, slice to window, release order by (end, query), last window per query");
+}
+
 int main(int argc, char** argv) {
 	MPI_Init(&argc, &argv);
+	testSplit();
 	testTrackerExample1();
 	testTrackerSenders();
 	testBoundedOOO();
 	testAdwinFigure1();
 	testAdwinReal();
 	testWindows();
+	testQueries();
 	puts("ALL TAGGING TESTS PASSED");
 	MPI_Finalize();
 	return 0;

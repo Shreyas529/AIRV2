@@ -12,6 +12,18 @@ u128 add(u128 x, u128 y) {
 	return x + y;
 }
 
+void splitNumerator(uint64_t a, int e, int m, int i, uint64_t& ao, int& eo) {
+	int p = 0;
+	while ((1L << p) < m)
+		p++;
+	eo = e + p;
+	ao = a;
+	if (i == 0 && __builtin_mul_overflow(a, (uint64_t)((1L << p) - m + 1), &ao))
+		tagAbort("numerator exceeds 64 bits");
+	if (eo >= 128)
+		tagAbort("numerator exceeds 128 bits");
+}
+
 void Sum::addNum(uint64_t a, int e) {
 	if (e > E) {
 		M = shl(M, e - E);

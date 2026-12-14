@@ -20,7 +20,9 @@ public:
 	};
 	pthread_mutex_t lock; // one processing thread per sink rank
 	bool ratio; // rows are RatioRow (YSB*) instead of Agg
-	long expectedWindows, nextWindow, order = 0, latencySum = 0, latencyN = 0;
+	std::vector<long> sequence; // every window id in release order (Hewmeld)
+	size_t nextIdx = 0;
+	long expectedWindows, order = 0, latencySum = 0, latencyN = 0;
 	std::unordered_set<int64_t> seen;
 	std::map<int64_t, Done> pending;
 	std::ofstream results, releases;

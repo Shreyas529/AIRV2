@@ -78,8 +78,10 @@ struct Header {
 	int64_t den;
 	int64_t w;
 	int32_t nrows;
+	int32_t mask; // YSBMQ event record: bit q set = the event is tagged for query q (w is then its slice); 0 otherwise
 	int64_t pt; // processing time of the latest event this record accounts for; -1 if none
 };
+static_assert(sizeof(Header) == 48, "mask must fit in the padding after nrows");
 
 Header makeHeader(int sender, uint64_t a, int e, int64_t den, int64_t w, int nrows);
 

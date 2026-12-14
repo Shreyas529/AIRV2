@@ -31,14 +31,19 @@ def summarize(out_dir):
     if not os.path.exists(rel):
         sys.exit(f"{rel} missing: run with DEBUG=1")
     rows = list(csv.DictReader(open(rel), delimiter="\t"))
-    last = max(int(r["window"]) for r in rows)
-    lat = [int(r["latency_ms"]) for r in rows if r["latency_ms"] and int(r["window"]) != last]
+    last = {q: max(int(r["window"]) for r in rows if r["query"] == q) for q in {r["query"] for r in rows}}
+    lat_q = collections.defaultdict(list)  # per query; each query's last window is left out
+    for r in rows:
+        if r["latency_ms"] and int(r["window"]) != last[r["query"]]:
+            lat_q[r["query"]].append(int(r["latency_ms"]))
+    lat = [x for v in lat_q.values() for x in v]
     drops = collections.Counter()
     for f in glob.glob(os.path.join(out_dir, "dropped_*.tsv")):
         for r in csv.DictReader(open(f), delimiter="\t"):
             drops[r["reason"]] += 1
     avg = sum(lat) // len(lat) if lat else 0
-    print(f"{out_dir}\tavg_latency_ms={avg}\tdrops={sum(drops.values())}\tclosed={drops['closed']}\toutside={drops['outside']}{usage(out_dir)}")
+    per_query = "".join(f"\tavg_latency_q{q}_ms={sum(v) // len(v)}" for q, v in sorted(lat_q.items()) if q != "0")
+    print(f"{out_dir}\tavg_latency_ms={avg}{per_query}\tdrops={sum(drops.values())}\tclosed={drops['closed']}\toutside={drops['outside']}{usage(out_dir)}")
 
 
 if __name__ == "__main__":

@@ -70,6 +70,8 @@ using namespace std;
 #include "../usecases/YSBExtDelay.hpp"
 #include "../usecases/YSBExtDelaySerialized.hpp"
 #include "../usecases/YSBMExtDelay.hpp"
+#include "../usecases/YSBMQExtDelay.hpp"
+#include "../usecases/YSBMQPExtDelay.hpp"
 using namespace std;
 
 int main(int argc, char *argv[])
@@ -123,6 +125,21 @@ int main(int argc, char *argv[])
             }
             cfg = Config::load(argv[2]);
             dataflow = new YSBMExtDelay(cfg, s == "YSBM-ext-delay-serialized");
+        }
+        else if (s == "YSBMQ-ext-delay" || s == "YSBMQ-ext-delay-serialized" || s == "YSBMQP-ext-delay"
+                 || s == "YSBMQP-ext-delay-serialized")
+        {
+            if (argc < 3)
+            {
+                cerr << "usage: AIR " << s << " <config.env>" << endl;
+                return 1;
+            }
+            cfg = Config::load(argv[2]);
+            bool serialized = s.size() > 10 && s.compare(s.size() - 11, 11, "-serialized") == 0;
+            if (s[5] == 'P')
+                dataflow = new YSBMQPExtDelay(cfg, serialized);
+            else
+                dataflow = new YSBMQExtDelay(cfg, serialized);
         }
         else if (s.compare("YSB") == 0)
         {

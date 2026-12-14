@@ -14,9 +14,10 @@ public:
 	pthread_mutex_t lock; // the reader and the timer thread
 	CloseStrategy* strategy;
 	Outbox outbox;
-	std::vector<long> tagged;
-	std::vector<long> lastPt; // processing time of the last event tagged per window
-	long nextOpen, lastUnit, firstUnit, tLast = 0;
+	std::vector<std::vector<long>> tagged; // per query, per window: events tagged
+	std::vector<std::vector<long>> lastPt; // per query, per window: processing time of the last event tagged
+	std::vector<long> nextOpen; // per query: the first window not yet closed
+	long tLast = 0;
 	bool finished = false;
 	std::ofstream dropped, closes;
 	static const int REC = 144;

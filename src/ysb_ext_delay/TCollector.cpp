@@ -4,20 +4,20 @@
 #include <mpi.h>
 
 TCollector::TCollector(int tag, int rank, int worldSize, Config& cfg, bool ratio)
-		: TVertex(tag, rank, worldSize, cfg, "collector"), ratio(ratio), expectedWindows(cfg.windowCount()),
-		  nextWindow(cfg.firstWindow()) {
+		: TVertex(tag, rank, worldSize, cfg, "collector"), ratio(ratio), sequence(cfg.windowSequence()),
+		  expectedWindows(sequence.size()) {
 	pthread_mutex_init(&lock, NULL);
 	if (rank == 0) {
 		results.open(cfg.outDir + "/results.tsv");
 		if (!results)
 			tagAbort("cannot write to OUT_DIR");
-		results << (ratio ? "window\tkey\tclicks\tviews\tratio\tmax_event_time\n" : "window\tkey\tkind\tcount\tmax_event_time\n");
+		results << (cfg.multiWindow ? "query\twindow" : "window") << (ratio ? "\tkey\tclicks\tviews\tratio\tmax_event_time\n" : "\tkey\tkind\tcount\tmax_event_time\n");
 	}
 	if (rank == 0 && cfg.debug) {
 		releases.open(cfg.outDir + "/releases.tsv");
 		if (!releases)
 			tagAbort("cannot write to OUT_DIR");
-		releases << "order\twindow\tsink_rank\tcomplete_ms\trelease_ms\trows\tlast_event_pt_ms\tlatency_ms\n";
+		releases << "order\twindow\tsink_rank\tcomplete_ms\trelease_ms\trows\tlast_event_pt_ms\tlatency_ms\tquery\n";
 	}
 }
 
@@ -25,8 +25,8 @@ void TCollector::write(int64_t w, const Done& d) {
 	long now = cfg.clock(); // release = the moment the result is written out
 	++order;
 	for (const std::string& line : d.rows)
-		results << w << '\t' << line << '\n';
-	if (d.pt >= 0 && w != cfg.lastWindow()) {
+		results << cfg.windowCols(w) << '\t' << line << '\n';
+	if (d.pt >= 0 && !cfg.isLastWindow(w)) {
 		latencySum += now - d.pt;
 		latencyN++;
 	}
@@ -36,7 +36,7 @@ void TCollector::write(int64_t w, const Done& d) {
 			 << d.rows.size() << '\t' << d.pt << '\t';
 	if (d.pt >= 0)
 		releases << now - d.pt;
-	releases << '\n';
+	releases << '\t' << cfg.queryNo(w) << '\n';
 	cout << "RELEASED window " << w << " (" << order << "/" << expectedWindows << ") from rank " << d.sender << endl;
 }
 
@@ -56,7 +56,8 @@ void TCollector::process(Message* m) {
 			d.rows.push_back(ratio ? tsvLine(rowAt<RatioRow>(r, i)) : tsvLine(rowAt<Agg>(r, i)));
 		if (cfg.release == "ordered") { // Hewmeld: window w waits for every earlier window
 			pending[r.h.w] = move(d);
-			for (auto it = pending.find(nextWindow); it != pending.end(); it = pending.find(++nextWindow)) {
+			while (nextIdx < sequence.size() && pending.count(sequence[nextIdx])) {
+				auto it = pending.find(sequence[nextIdx++]);
 				write(it->first, it->second);
 				pending.erase(it);
 			}

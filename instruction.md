@@ -59,7 +59,7 @@ scripts/tagging/run.sh src/configuration/boo_1000.env
 2. samples CPU and RAM of every rank once per second with `pidstat` into `build/<OUT_DIR>/pidstat.txt`
 3. prints the collector's `AVG LATENCY` line and the summary line
 
-`NP` must equal the number of part files. `USE_CASE` is `YSB-ext-delay`, `YSB-ext-delay-serialized`, or the YSB* pair `YSBM-ext-delay` and `YSBM-ext-delay-serialized`.
+`NP` must equal the number of part files. `USE_CASE` is `YSB-ext-delay`, `YSB-ext-delay-serialized`, the YSB* pair `YSBM-ext-delay` and `YSBM-ext-delay-serialized`, or the multi-query pairs `YSBMQ-ext-delay` / `YSBMQ-ext-delay-serialized` (same predicate, one window size per query) and `YSBMQP-ext-delay` / `YSBMQP-ext-delay-serialized` (one predicate per query, same window size).
 A run lasts as long as the processing time span of the data (300 s of data takes about 5 minutes) and prints nothing until it ends.
 It ends with an `MPI_ABORT ... errorcode 0` message; that is the normal end of a run.
 Run one experiment at a time: `run.sh` finds the AIR processes by name.
@@ -84,6 +84,8 @@ To add a config, copy an existing one and change these keys:
 | `OUT_DIR` | output folder inside `build/`; give every config its own |
 | `START_MS`, `LAST_EVENT_MS` | event time range; must match the generator's `--start` and `--start + --seconds * 1000 - 1` |
 | `WINDOW_MS` | tumbling window size |
+| `QUERY_WINDOWS_MS` | `YSBMQ-ext-delay*` only: comma-separated window sizes, one query each, e.g. `10000,20000` (at most 16) |
+| `QUERY_PREDICATES` | `YSBMQP-ext-delay*` only: comma-separated event types, one query each, e.g. `click,view` (at most 8) |
 | `RELEASE` | `apt` (each window when complete) or `ordered` (in window order) |
 | `WATERMARK` | `boo` or `adwin` |
 | `B_MS` | BOO bound (only with `WATERMARK=boo`) |
@@ -107,7 +109,8 @@ One line per run:
 
 | Field | Meaning |
 |---|---|
-| `avg_latency_ms` | mean over windows of (release time − processing time of the window's last event); empty windows and the last window are excluded |
+| `avg_latency_ms` | mean over windows of (release time − processing time of the window's last event); empty windows and the last window (of each query) are excluded |
+| `avg_latency_qN_ms` | with `YSBMQ-ext-delay*`: the same mean for query N alone |
 | `drops` | events the connectors dropped, all ranks |
 | `closed` | dropped because their window was already closed |
 | `outside` | dropped because their event time is outside `START_MS`..`LAST_EVENT_MS` |
@@ -119,7 +122,7 @@ Files in `build/<OUT_DIR>/`:
 
 | File | Content |
 |---|---|
-| `results.tsv` | window, campaign, event kind, count, max event time; for `YSBM-ext-delay*`: window, campaign, clicks, views, click/view ratio, max event time |
+| `results.tsv` | window, campaign, event kind, count, max event time; for `YSBM-ext-delay*`: window, campaign, clicks, views, click/view ratio, max event time; for `YSBMQ-ext-delay*`: query (1-based), window, campaign, kind, count, max event time (kind = query number for `YSBMQP-ext-delay*`) |
 | `releases.tsv` | one row per released window, with its latency |
 | `dropped_<rank>.tsv` | one row per dropped event |
 | `closes_<rank>.tsv` | when each rank closed each window, with the watermark |

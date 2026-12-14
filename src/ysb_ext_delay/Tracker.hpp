@@ -11,6 +11,9 @@ typedef unsigned __int128 u128;
 u128 shl(u128 x, int k);
 u128 add(u128 x, u128 y);
 
+// part i of m of the numerator (a, e): the parts add up to (a, e) exactly (Section 5.1)
+void splitNumerator(uint64_t a, int e, int m, int i, uint64_t& ao, int& eo);
+
 // exact sum of dyadic numerators of one (sender, window), Algorithm 1 lines 6-8
 struct Sum {
 	u128 M = 0;

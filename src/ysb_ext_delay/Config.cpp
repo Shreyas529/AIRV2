@@ -3,7 +3,9 @@
 #include <chrono>
 #include <cstdlib>
 #include <fstream>
+#include <algorithm>
 #include <iostream>
+#include <sstream>
 #include <unordered_map>
 
 using namespace std;
@@ -41,6 +43,15 @@ Config Config::load(const string& file) {
 	auto num = [&](const char* k, const char* def) { return atol(str(k, def).c_str()); };
 	auto dbl = [&](const char* k, const char* def) { return atof(str(k, def).c_str()); };
 
+	auto list = [&](const char* k) {
+		vector<string> out;
+		stringstream ss(str(k, ""));
+		for (string x; getline(ss, x, ',');)
+			if (!trim(x).empty())
+				out.push_back(trim(x));
+		return out;
+	};
+
 	Config c;
 	c.dataFile = str("DATA_FILE", nullptr);
 	c.mappingFile = str("MAPPING_FILE", "../data/YSB_data/mapping_10000.txt");
@@ -65,15 +76,40 @@ Config Config::load(const string& file) {
 	c.delayRank = num("DELAY_RANK", "0");
 	c.delayMs = num("DELAY_MS", "0");
 	c.debug = num("DEBUG", "0") != 0;
+	for (const string& x : list("QUERY_WINDOWS_MS"))
+		c.queryWindowsMs.push_back(atol(x.c_str()));
+	c.queryPredicates = list("QUERY_PREDICATES");
+	c.sliceMs = 0;
+	for (long size : c.queryWindowsMs)
+		c.sliceMs = std::__gcd(c.sliceMs, size);
+	if (c.queryWindowsMs.empty())
+		c.sliceMs = c.windowMs;
 
 	if (c.windowMs <= 0 || c.startMs < 0 || c.lastEventMs < c.startMs || c.bMs < 0 || c.tauMs <= 0 || c.pMs <= 0
 			|| c.readBatch < 1 || c.batchSize < 1 || c.adwinWarmup < 1 || c.adwinL <= 0 || c.adwinL > 1
 			|| c.adwinDDelta <= 0 || c.adwinDDelta > 1 || c.adwinBuckets < 1
 			|| (c.watermark != "boo" && c.watermark != "adwin") || (c.adwinInput != "lag" && c.adwinInput != "ingestion")
 			|| c.delayMs < 0 || (c.delayMode != "fixed" && c.delayMode != "random")
-			|| (c.release != "apt" && c.release != "ordered"))
+			|| (c.release != "apt" && c.release != "ordered") || c.queryWindowsMs.size() > 16 || c.queryPredicates.size() > 8
+			|| std::count_if(c.queryWindowsMs.begin(), c.queryWindowsMs.end(), [](long x) { return x <= 0; }) > 0)
 		fail("configuration value out of range in " + file);
 	return c;
+}
+
+vector<long> Config::windowSequence() const {
+	vector<pair<pair<long, int>, long>> all; // ((end, query), id)
+	for (int q = 0; q < queryCount(); q++)
+		for (long k = firstOf(q); k <= lastOf(q); k++)
+			all.push_back(make_pair(make_pair(endOf(q, k), q), packed(q, k)));
+	sort(all.begin(), all.end());
+	vector<long> ids;
+	for (auto& it : all)
+		ids.push_back(it.second);
+	return ids;
+}
+
+string Config::windowCols(long w) const {
+	return multiWindow ? to_string(queryNo(w)) + '\t' + to_string(indexOf(w)) : to_string(w);
 }
 
 long Config::clock() const { return pt0 + (nowMs() - wall0); }

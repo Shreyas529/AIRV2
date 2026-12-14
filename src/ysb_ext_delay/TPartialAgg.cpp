@@ -7,13 +7,7 @@
 #include "Tracker.hpp"
 
 void TPartialAgg::process(Message* m) {
-	struct Group {
-		Sum sum;
-		int64_t den = OPEN;
-		int64_t pt = -1;
-		AggTable rows;
-	};
-	map<pair<int32_t, int64_t>, Group> groups; // (sender, window): merged headers and payload
+	Groups groups;
 	for (const RecordView& r : parseRecords(m->buffer, m->size, sizeof(KV))) {
 		Group& gr = groups[make_pair(r.h.sender, r.h.w)];
 		gr.sum.addNum(r.h.a, r.h.e);
@@ -27,6 +21,10 @@ void TPartialAgg::process(Message* m) {
 			v.second = max(v.second, kv.ts);
 		}
 	}
+	emit(groups);
+}
+
+void TPartialAgg::emit(Groups& groups) {
 	Outbox ob(INT_MAX);
 	Ready ready;
 	for (auto& it : groups) {

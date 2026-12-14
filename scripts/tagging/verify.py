@@ -46,23 +46,24 @@ def read_env(path):
             k, v = line.split("=", 1)
             env[k.strip()] = v.strip()
     for k in list(env) + ["LAST_EVENT_MS", "START_MS", "DATA_FILE", "MAPPING_FILE", "OUT_DIR", "SLIDE_MS",
-                          "WINDOW_MS"]:
+                          "WINDOW_MS", "QUERY_WINDOWS_MS", "QUERY_PREDICATES"]:
         if k in os.environ:
             env[k] = os.environ[k]
     return env
 
 
 def windows_of(ts, cfg):
+    """Window ids of ts. One query: the window index. Several (YSBMQ): index * queries + query."""
     size, slide, start, last = cfg["size"], cfg["slide"], cfg["start"], cfg["last"]
     if slide == 0:
-        w = ts // size
-        return [w] if start // size <= w <= last // size else []
+        sizes = cfg["sizes"]
+        return [(ts // z) * len(sizes) + i for i, z in enumerate(sizes) if start // z <= ts // z <= last // z]
     first_k, last_k = -(-start // slide), last // slide
     lo = max(first_k, -(-(ts - size + 1) // slide))
     return [k for k in range(lo, min(ts // slide, last_k) + 1)]
 
 
-def expected(use_case, pairs, ads):
+def expected(use_case, pairs, ads, preds=()):
     res = collections.defaultdict(lambda: [0, -1])  # (w, key, kind) -> [count, maxTs]
 
     def bump(w, key, kind, ts, n=1):
@@ -82,9 +83,13 @@ def expected(use_case, pairs, ads):
                 bump(w, ads.get(ad, -1), 0, max(max(cl), max(vi)), len(cl) * len(vi))
         return res
     for ts, et, ad, w in pairs:
-        if use_case in ("TYSB", "TSliding", "YSB-ext-delay", "YSB-ext-delay-serialized"):
+        if use_case in ("TYSB", "TSliding", "YSB-ext-delay", "YSB-ext-delay-serialized", "YSBMQ-ext-delay",
+                        "YSBMQ-ext-delay-serialized"):
             if et == "click":
                 bump(w, ads.get(ad, -1), 0, ts)
+        elif use_case.startswith("YSBMQP-ext-delay"):  # one query per predicate, kind = query number
+            if et in preds:
+                bump(w, ads.get(ad, -1), preds.index(et) + 1, ts)
         elif use_case == "TFlatMap":
             for part in range(3):
                 bump(w, 0, part, ts)
@@ -108,6 +113,10 @@ def check(use_case, run_dir, env_path):
     p = lambda f: f if os.path.isabs(f) else os.path.join(run_dir, f)
     cfg = {"size": int(env.get("WINDOW_MS", 10000)), "slide": int(env.get("SLIDE_MS", 0)),
            "start": int(env["START_MS"]), "last": int(env["LAST_EVENT_MS"])}
+    multi = use_case.startswith("YSBMQ-")  # YSBMQ-ext-delay[-serialized]: one window size per query
+    cfg["sizes"] = [int(x) for x in env.get("QUERY_WINDOWS_MS", "").split(",") if x.strip()] if multi else [cfg["size"]]
+    nq = len(cfg["sizes"])
+    preds = [x.strip() for x in env.get("QUERY_PREDICATES", "").split(",") if x.strip()]
     out = p(env.get("OUT_DIR", "Data"))
     events = read_events(p(env["DATA_FILE"]))
     ads = read_mapping(p(env.get("MAPPING_FILE", "../data/YSB_data/mapping_10000.txt")))
@@ -130,7 +139,7 @@ def check(use_case, run_dir, env_path):
                 pairs.append((ts, et, ad, w))
     leftover = sum(dropped.values())
 
-    exp = expected(use_case, pairs, ads)
+    exp = expected(use_case, pairs, ads, preds)
     ratio_rows = use_case.startswith("YSBM-ext-delay")  # YSB*: results.tsv is window key clicks views ratio max_ts
     if ratio_rows:
         exp = ratio_expected(exp)
@@ -138,7 +147,9 @@ def check(use_case, run_dir, env_path):
     bad_ratio = []
     for line in list(open(os.path.join(out, "results.tsv")))[1:]:
         f = line.split("\t")
-        if ratio_rows:
+        if multi:  # query, window, key, kind, count, max_event_time
+            got[(int(f[1]) * nq + int(f[0]) - 1, int(f[2]), int(f[3]))] = [int(f[4]), int(f[5])]
+        elif ratio_rows:
             w, key, clicks, views, mx = int(f[0]), int(f[1]), int(f[2]), int(f[3]), int(f[5])
             if abs(float(f[4]) - clicks / views) > 1e-9 * max(1.0, clicks / views):
                 bad_ratio.append("window %d key %d: ratio %s, clicks %d / views %d" % (w, key, f[4], clicks, views))
@@ -151,16 +162,19 @@ def check(use_case, run_dir, env_path):
     releases = [[int(x) if x else None for x in r] for r in releases]
     released = [r[1] for r in releases]
     if cfg["slide"] == 0:
-        all_windows = list(range(cfg["start"] // cfg["size"], cfg["last"] // cfg["size"] + 1))
+        all_windows = [k * nq + i for i, z in enumerate(cfg["sizes"]) for k in range(cfg["start"] // z, cfg["last"] // z + 1)]
+        in_order = sorted(all_windows, key=lambda w: (((w // nq) + 1) * cfg["sizes"][w % nq], w % nq))
     else:
         all_windows = list(range(-(-cfg["start"] // cfg["slide"]), cfg["last"] // cfg["slide"] + 1))
-    overtaken = sum(1 for i, w in enumerate(released) if any(v > w for v in released[:i]))
+    rank = {w: i for i, w in enumerate(in_order)} if cfg["slide"] == 0 else {w: w for w in released}  # release order = time order
+    overtaken = sum(1 for i, w in enumerate(released) if any(rank[v] > rank[w] for v in released[:i]))
 
     failures = []
-    if env.get("RELEASE", "apt") == "ordered" and released != sorted(released):
+    if (env.get("RELEASE", "apt") == "ordered" or use_case.endswith("-serialized")) and cfg["slide"] == 0 \
+            and released != in_order:
         failures.append("RELEASE=ordered but windows were written out of order: %s" % released)
-    if sorted(released) != all_windows:
-        failures.append("released windows %s != expected %s" % (sorted(released), all_windows))
+    if sorted(released) != sorted(all_windows):
+        failures.append("released windows %s != expected %s" % (sorted(released), sorted(all_windows)))
     if leftover:
         failures.append("%d dropped-log lines match no input event or window" % leftover)
     exp_d = {k: v for k, v in exp.items()}

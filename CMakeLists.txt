@@ -166,6 +166,10 @@ add_executable(AIR
         src/ysb_ext_delay/TAggGen.hpp
         src/ysb_ext_delay/TRatioSink.cpp
         src/ysb_ext_delay/TRatioSink.hpp
+        src/ysb_ext_delay/TSliceAgg.cpp
+        src/ysb_ext_delay/TSliceAgg.hpp
+        src/ysb_ext_delay/TPredSplit.cpp
+        src/ysb_ext_delay/TPredSplit.hpp
         src/ysb_ext_delay/TFilter.hpp
         src/ysb_ext_delay/TMap.cpp
         src/ysb_ext_delay/TMap.hpp
@@ -183,6 +187,10 @@ add_executable(AIR
         src/usecases/YSBExtDelaySerialized.hpp
         src/usecases/YSBMExtDelay.cpp
         src/usecases/YSBMExtDelay.hpp
+        src/usecases/YSBMQExtDelay.cpp
+        src/usecases/YSBMQExtDelay.hpp
+        src/usecases/YSBMQPExtDelay.cpp
+        src/usecases/YSBMQPExtDelay.hpp
         src/ysb_ext_delay/Rows.hpp
         lib/adwin/Adwin.cpp
         lib/adwin/Adwin.h
