@@ -31,5 +31,6 @@ void TCountSink::process(Message* m) {
 	}
 	pthread_mutex_unlock(&lock);
 	ob.takeAll(ready);
+	// delayIfConfigured();
 	send(ready);
 }

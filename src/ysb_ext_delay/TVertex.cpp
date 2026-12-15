@@ -34,7 +34,8 @@ void TVertex::streamProcess(int channel) {
 		batch.splice(batch.end(), inMessages[channel]);
 		pthread_mutex_unlock(&listenerMutexes[channel]);
 		for (Message* m : batch) {
-			delayIfConfigured();
+			if (!delayOnRelease)
+				delayIfConfigured();
 			process(m);
 			delete m;
 		}

@@ -21,6 +21,7 @@ class TVertex : public Vertex {
 public:
 	Config& cfg;
 	std::string stage; // name matched against DELAY_STAGE
+	bool delayOnRelease = false;
 
 	TVertex(int tag, int rank, int worldSize, Config& cfg, const std::string& stage)
 			: Vertex(tag, rank, worldSize), cfg(cfg), stage(stage) {}
