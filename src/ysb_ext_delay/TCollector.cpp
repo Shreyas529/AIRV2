@@ -3,15 +3,15 @@
 #include <iostream>
 #include <mpi.h>
 
-TCollector::TCollector(int tag, int rank, int worldSize, Config& cfg, bool ratio)
-		: TVertex(tag, rank, worldSize, cfg, "collector"), ratio(ratio), sequence(cfg.windowSequence()),
+TCollector::TCollector(int tag, int rank, int worldSize, Config& cfg, const char* cols)
+		: TVertex(tag, rank, worldSize, cfg, "collector"), sequence(cfg.windowSequence()),
 		  expectedWindows(sequence.size()) {
 	pthread_mutex_init(&lock, NULL);
 	if (rank == 0) {
 		results.open(cfg.outDir + "/results.tsv");
 		if (!results)
 			tagAbort("cannot write to OUT_DIR");
-		results << (cfg.multiWindow ? "query\twindow" : "window") << (ratio ? "\tkey\tclicks\tviews\tratio\tmax_event_time\n" : "\tkey\tkind\tcount\tmax_event_time\n");
+		results << (cfg.multiWindow ? "query\twindow" : "window") << cols;
 	}
 	if (rank == 0 && cfg.debug) {
 		releases.open(cfg.outDir + "/releases.tsv");
@@ -42,7 +42,7 @@ void TCollector::write(int64_t w, const Done& d) {
 
 void TCollector::process(Message* m) {
 	pthread_mutex_lock(&lock);
-	for (const RecordView& r : parseRecords(m->buffer, m->size, ratio ? sizeof(RatioRow) : sizeof(Agg))) {
+	for (const RecordView& r : parseRecords(m->buffer, m->size, rowSize())) {
 		if (seen.count(r.h.w)) {
 			cerr << "ERROR: window " << r.h.w << " released twice" << endl;
 			tagAbort("window released twice");
@@ -53,7 +53,7 @@ void TCollector::process(Message* m) {
 		d.completeMs = (long)r.h.a;
 		d.pt = r.h.pt;
 		for (int i = 0; i < r.h.nrows; i++)
-			d.rows.push_back(ratio ? tsvLine(rowAt<RatioRow>(r, i)) : tsvLine(rowAt<Agg>(r, i)));
+			d.rows.push_back(line(r, i));
 		if (cfg.release == "ordered") { // Hewmeld: window w waits for every earlier window
 			pending[r.h.w] = move(d);
 			while (nextIdx < sequence.size() && pending.count(sequence[nextIdx])) {

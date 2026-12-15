@@ -5,8 +5,8 @@
 #include "../ysb_ext_delay/TCountSink.hpp"
 #include "../ysb_ext_delay/TFilter.hpp"
 #include "../ysb_ext_delay/TMap.hpp"
-#include "../ysb_ext_delay/TSliceAgg.hpp"
 #include "../ysb_ext_delay_serialized/TSerializedCollector.hpp"
+#include "../ysbmq_ext_delay/TSliceAgg.hpp"
 
 YSBMQExtDelay::YSBMQExtDelay(Config& cfg, bool serialized) : Dataflow() {
 	if (cfg.queryWindowsMs.empty())

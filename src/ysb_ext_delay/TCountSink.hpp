@@ -18,6 +18,7 @@ public:
 	TCountSink(int tag, int rank, int worldSize, Config& cfg, int expected)
 			: TVertex(tag, rank, worldSize, cfg, "aggregate"), tracker(expected) {
 		pthread_mutex_init(&lock, NULL);
+		delayOnRelease = true;
 	}
 	void process(Message* m) override;
 

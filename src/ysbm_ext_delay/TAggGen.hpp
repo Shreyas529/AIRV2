@@ -1,7 +1,7 @@
-#ifndef YSB_EXT_DELAY_TAGGGEN_HPP_
-#define YSB_EXT_DELAY_TAGGGEN_HPP_
+#ifndef YSBM_EXT_DELAY_TAGGGEN_HPP_
+#define YSBM_EXT_DELAY_TAGGGEN_HPP_
 
-#include "TCountSink.hpp"
+#include "../ysb_ext_delay/TCountSink.hpp"
 
 // aggregation generator (Section 5.4): like the sink, but sends each complete window's table to the next
 // operator of the same rank as one record of m rows, tagged m/m (1/1 when empty)

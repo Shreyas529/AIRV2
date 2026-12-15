@@ -5,8 +5,8 @@
 #include "../ysb_ext_delay/TCountSink.hpp"
 #include "../ysb_ext_delay/TMap.hpp"
 #include "../ysb_ext_delay/TPartialAgg.hpp"
-#include "../ysb_ext_delay/TPredSplit.hpp"
 #include "../ysb_ext_delay_serialized/TSerializedCollector.hpp"
+#include "../ysbmq_ext_delay/TPredSplit.hpp"
 
 YSBMQPExtDelay::YSBMQPExtDelay(Config& cfg, bool serialized) : Dataflow() {
 	int W = worldSize, k = cfg.queryPredicates.size();
