@@ -1,8 +1,8 @@
-#ifndef YSB_EXT_DELAY_TPREDSPLIT_HPP_
-#define YSB_EXT_DELAY_TPREDSPLIT_HPP_
+#ifndef YSBMQ_EXT_DELAY_TPREDSPLIT_HPP_
+#define YSBMQ_EXT_DELAY_TPREDSPLIT_HPP_
 
-#include "Rows.hpp"
-#include "TVertex.hpp"
+#include "../ysb_ext_delay/Rows.hpp"
+#include "../ysb_ext_delay/TVertex.hpp"
 
 // one branch per query predicate (QUERY_PREDICATES, an event type each), all branches reach the same sink: the
 // numerator is split into one part per branch (Table 1); the branches whose predicate holds also get the event

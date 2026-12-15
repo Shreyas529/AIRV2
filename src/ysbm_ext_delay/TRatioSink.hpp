@@ -1,7 +1,8 @@
-#ifndef YSB_EXT_DELAY_TRATIOSINK_HPP_
-#define YSB_EXT_DELAY_TRATIOSINK_HPP_
+#ifndef YSBM_EXT_DELAY_TRATIOSINK_HPP_
+#define YSBM_EXT_DELAY_TRATIOSINK_HPP_
 
-#include "TCountSink.hpp"
+#include "../ysb_ext_delay/TCountSink.hpp"
+#include "RatioRow.hpp"
 
 // YSB* last operator: waits for the click and the view generator (Algorithm 1), then sends the collector one
 // RatioRow per campaign: clicks / views, a campaign without views counting 1 view, as in YSB*'s WinJoinYSBM
