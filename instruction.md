@@ -13,7 +13,7 @@ sudo apt-get install build-essential cmake openmpi-bin libopenmpi-dev sysstat py
 
 ```bash
 git clone git@github.com:Sathvik21S21Rao/dataset-generator.git
-git clone -b usecase-ysb-ext-delay git@github.com:Shreyas529/AIRV2.git
+git clone git@github.com:Shreyas529/AIRV2.git
 ```
 
 ## 3. Generate a dataset
